@@ -11,6 +11,7 @@ import {
   Events,
   GatewayIntentBits,
   Partials,
+  type AnyThreadChannel,
   type Interaction,
   type Message,
   type TextChannel,
@@ -31,7 +32,7 @@ import {
   type AttachmentMeta,
 } from './attachments.js';
 import { handleAutocomplete, handleChatCommand, registerGlobalCommands } from './slash-commands.js';
-import { buildThreadRegistration } from './threads.js';
+import { buildThreadRegistration, seedThreadContent } from './threads.js';
 
 let client: Client | null = null;
 let triggerPattern: RegExp;
@@ -246,6 +247,15 @@ async function handleMessage(message: Message): Promise<void> {
     content = buildAttachmentOnlyPrompt(acceptedAttachments.length);
   }
   if (!content) return;
+
+  // Seed thread sessions with starter context (first message only)
+  if (isThread) {
+    content = await seedThreadContent(
+      message.channel as AnyThreadChannel,
+      channel.folder,
+      content,
+    );
+  }
 
   // ── Enqueue ──
   enqueueMessage({
