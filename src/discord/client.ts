@@ -31,6 +31,7 @@ import {
   type AttachmentMeta,
 } from './attachments.js';
 import { handleAutocomplete, handleChatCommand, registerGlobalCommands } from './slash-commands.js';
+import { buildThreadRegistration } from './threads.js';
 
 let client: Client | null = null;
 let triggerPattern: RegExp;
@@ -104,6 +105,7 @@ async function handleMessage(message: Message): Promise<void> {
   if (message.author.bot) return;
 
   const isDM = !message.guild;
+  const isThread = message.channel.isThread();
   const channelId = message.channelId;
   const jid = `dc:${channelId}`;
 
@@ -188,8 +190,8 @@ async function handleMessage(message: Message): Promise<void> {
     logger.info({ jid, senderName }, 'Auto-registered DM channel');
   }
 
-  // Auto-register guild channels based on policy
-  if (!channel && !isDM && config.channelPolicy !== 'allowlist') {
+  // Auto-register guild channels based on policy (threads handled separately below)
+  if (!channel && !isDM && !isThread && config.channelPolicy !== 'allowlist') {
     if (config.excludedChannels.has(channelId)) {
       return;
     }
@@ -210,6 +212,21 @@ async function handleMessage(message: Message): Promise<void> {
     dbRegisterChannel(reg);
     channel = reg;
     logger.info({ jid, name, policy: config.channelPolicy }, 'Auto-registered guild channel');
+  }
+
+  // Auto-register threads under the main channel
+  if (!channel && isThread) {
+    if (config.excludedChannels.has(message.channel.parentId ?? '')) return;
+    const parent = getChannel(`dc:${message.channel.parentId}`);
+    const reg = buildThreadRegistration(
+      { channelId, name: message.channel.name, parentId: message.channel.parentId },
+      parent,
+    );
+    if (reg) {
+      dbRegisterChannel(reg);
+      channel = reg;
+      logger.info({ jid: reg.jid, parent: reg.name }, 'Auto-registered thread under main channel');
+    }
   }
 
   if (!channel) {
