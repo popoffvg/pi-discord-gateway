@@ -104,6 +104,9 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
 async function handleMessage(message: Message): Promise<void> {
   // Ignore bot messages
   if (message.author.bot) return;
+  // Ignore system messages (e.g. THREAD_CREATED posts the thread name into the
+  // parent channel as a user-authored system message — not a real prompt).
+  if (message.system) return;
 
   const isDM = !message.guild;
   const isThread = message.channel.isThread();
